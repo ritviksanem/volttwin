@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import FreeDriveViewport from './components/FreeDriveViewport';
 import {
   Activity,
   AlertTriangle,
@@ -815,10 +816,7 @@ function PowertrainCutaway({ frame, preset, controls, selectedNode, onSelectNode
           {/* =================================================================
               UNIT 1: HV BATTERY PACK (Chemistry-Accurate Cell Array Cutaway)
              ================================================================= */}
-          <g
-            onClick={() => onSelectNode('pack')}
-            className="cursor-pointer"
-          >
+          <g onClick={() => onSelectNode('pack')} className="cursor-pointer">
             {/* Outer Crash Enclosure */}
             <rect
               x="34"
@@ -1537,7 +1535,7 @@ function BenchOscilloscope({ title, unit, history, series, yMin, yMax, threshold
 }
 
 // ---------------------------------------------------------------------------
-// 6. Custom EV Spec Builder Modal (v4/v5)
+// 6. Custom EV Spec Builder Modal (v4/v5/v6)
 // ---------------------------------------------------------------------------
 function CustomEvModal({ onClose, onSave }) {
   const [form, setForm] = useState({
@@ -1724,7 +1722,7 @@ function CustomEvModal({ onClose, onSave }) {
 }
 
 // ---------------------------------------------------------------------------
-// 7. Main VoltTwin v5.0 Engineering Bench Application
+// 7. Main VoltTwin v6.0 Engineering Bench Application
 // ---------------------------------------------------------------------------
 export default function App() {
   const [presets, setPresets] = useState(INITIAL_PRESETS);
@@ -1734,6 +1732,7 @@ export default function App() {
   const [selectedNode, setSelectedNode] = useState('inverter');
   const [showLabDrawer, setShowLabDrawer] = useState(false);
   const [showCustomModal, setShowCustomModal] = useState(false);
+  const [showFreeDrive, setShowFreeDrive] = useState(true);
   const [demoStep, setDemoStep] = useState(0); // 0 = off, 1..4 active chapters
   const [demoProgress, setDemoProgress] = useState(0);
 
@@ -1742,6 +1741,8 @@ export default function App() {
   const controlsRef = useRef(controls);
   const presetsRef = useRef(presets);
   const pausedRef = useRef(paused);
+  const demoStepRef = useRef(demoStep);
+  const lastFreeDriveRef = useRef({ throttle_pct: 0, regen_pct: 0 });
 
   const [frame, setFrame] = useState(() =>
     stepLocalPhysics(createLocalSimState(34), INITIAL_PRESETS.syros_ev_42, DEFAULT_CONTROLS, 0.1)
@@ -1760,8 +1761,12 @@ export default function App() {
     pausedRef.current = paused;
   }, [paused]);
 
-  // Helper to push control updates to FastAPI WS + local state
-  const updateControls = (patch) => {
+  useEffect(() => {
+    demoStepRef.current = demoStep;
+  }, [demoStep]);
+
+  // Stable helper to push control updates to FastAPI WS + local state
+  const updateControls = useCallback((patch) => {
     setControls((prev) => {
       const next = { ...prev, ...patch };
       if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
@@ -1769,7 +1774,24 @@ export default function App() {
       }
       return next;
     });
-  };
+  }, []);
+
+  // Conflict-free bridge for FreeDriveViewport pedals (never fights manual sliders or 60s Demo)
+  const handleFreeDriveControl = useCallback(
+    (patch) => {
+      if (demoStepRef.current > 0) return;
+      const last = lastFreeDriveRef.current;
+      if (patch.throttle_pct === last.throttle_pct && patch.regen_pct === last.regen_pct) {
+        return;
+      }
+      lastFreeDriveRef.current = {
+        throttle_pct: patch.throttle_pct,
+        regen_pct: patch.regen_pct,
+      };
+      updateControls(patch);
+    },
+    [updateControls]
+  );
 
   const selectPreset = (presetId) => {
     setControls((prev) => ({
@@ -1812,6 +1834,7 @@ export default function App() {
     setControls(resetCtrl);
     setDemoStep(0);
     setDemoProgress(0);
+    lastFreeDriveRef.current = { throttle_pct: 0, regen_pct: 0 };
     localSimRef.current = createLocalSimState(resetCtrl.ambient_c);
     setHistory([]);
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
@@ -1935,7 +1958,7 @@ export default function App() {
     }, 500);
 
     return () => clearInterval(interval);
-  }, [demoStep > 0]);
+  }, [demoStep > 0, updateControls]);
 
   const activePreset = presets[controls.preset_id] || INITIAL_PRESETS.syros_ev_42;
   const { electrical, motor, thermal, ml_agent } = frame;
@@ -1946,7 +1969,7 @@ export default function App() {
     const workOrder = {
       work_order_id: `VT-WO-${Date.now().toString().slice(-6)}`,
       generated_at: new Date().toISOString(),
-      platform: 'VoltTwin v5.0 EV Powertrain Digital Twin',
+      platform: 'VoltTwin v6.0 EV Powertrain Digital Twin',
       telemetry_engine: wsConnected ? 'Python FastAPI + Scikit-Learn IsolationForest' : 'Local Offline SIL Engine',
       vehicle_profile: {
         id: activePreset.id,
@@ -2049,7 +2072,7 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <h1 className="text-base font-bold tracking-tight text-white">VOLTTWIN</h1>
                 <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#161A22] border border-[#2A303C] text-[#94A3B8] rounded-[2px]">
-                  v5.0 BENCH
+                  v6.0 BENCH
                 </span>
                 <span
                   className={`inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-[2px] border ${
@@ -2068,7 +2091,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right Controls: EV Garage Switcher + Custom EV + Judge Demo + Playback */}
+          {/* Right Controls: EV Garage Switcher + Custom EV + Free-Drive + Judge Demo + Playback */}
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={controls.preset_id}
@@ -2087,6 +2110,21 @@ export default function App() {
               className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#14171F] hover:bg-[#1C212C] border border-[#2B303B] text-[11px] font-mono text-[#CBD5E1] rounded-[2px]"
             >
               <Plus className="w-3.5 h-3.5 text-[#FF5C00]" /> CUSTOM EV
+            </button>
+
+            <button
+              onClick={() => {
+                lastFreeDriveRef.current = { throttle_pct: 0, regen_pct: 0 };
+                setShowFreeDrive((v) => !v);
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-mono font-semibold rounded-[2px] border transition-colors ${
+                showFreeDrive
+                  ? 'bg-[#0C4A6E]/50 border-[#38BDF8] text-[#7DD3FC]'
+                  : 'bg-[#14171F] hover:bg-[#1C212C] border-[#2B303B] text-[#CBD5E1]'
+              }`}
+            >
+              <Gauge className="w-3.5 h-3.5" />
+              {showFreeDrive ? 'FREE-DRIVE ON' : 'FREE-DRIVE'}
             </button>
 
             <button
@@ -2231,6 +2269,19 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        {/* =================================================================
+            v6 FREE-DRIVE SIL ROAD-LOAD VIEWPORT (Pedals + Scaled Multi-EV)
+           ================================================================= */}
+        {showFreeDrive && (
+          <section>
+            <FreeDriveViewport
+              presetId={controls.preset_id}
+              telemetry={frame}
+              onControlChange={handleFreeDriveControl}
+            />
+          </section>
+        )}
 
         {/* =================================================================
             MAIN STAGE: CAD CUTAWAY (LEFT 8 COLS) + DYNO CONSOLE (RIGHT 4 COLS)
