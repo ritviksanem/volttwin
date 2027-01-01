@@ -1,1 +1,95 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-carbon: #090a0d;
+  --bg-panel: #101217;
+  --line-hair: #22262e;
+}
+
+html,
+body,
+#root {
+  background-color: #090a0d;
+  color: #e4e7ec;
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.bench-grid {
+  background-color: #090a0d;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+  background-size: 20px 20px, 100px 100px, 100px 100px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"].dyno-fader {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].dyno-fader:focus {
+  outline: none;
+}
+
+input[type="range"].dyno-fader::-webkit-slider-runnable-track {
+  height: 4px;
+  background: #1d2129;
+  border: 1px solid #2b303b;
+  border-radius: 1px;
+}
+
+input[type="range"].dyno-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 20px;
+  margin-top: -9px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #d1d5db 0%, #9ca3af 48%, #6b7280 52%, #9ca3af 100%);
+  border: 1px solid #111318;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+input[type="range"].dyno-fader.fader-orange::-webkit-slider-thumb {
+  background: linear-gradient(180deg, #ff853d 0%, #ff5c00 50%, #c2410c 100%);
+  border-color: #431407;
+}
+
+input[type="range"].dyno-fader.fader-cyan::-webkit-slider-thumb {
+  background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 50%, #0284c7 100%);
+  border-color: #082f49;
+}
+
+input[type="range"].dyno-fader.fader-amber::-webkit-slider-thumb {
+  background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 50%, #b45309 100%);
+  border-color: #451a03;
+}
+
+.hazard-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(239, 68, 68, 0.16),
+    rgba(239, 68, 68, 0.16) 6px,
+    rgba(16, 18, 23, 0.6) 6px,
+    rgba(16, 18, 23, 0.6) 12px
+  );
+}
